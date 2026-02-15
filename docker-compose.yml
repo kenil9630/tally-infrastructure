@@ -1,0 +1,73 @@
+version: '3.8'
+
+services:
+  tally-backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    container_name: tally-backend
+    restart: unless-stopped
+    volumes:
+      - tally_config:/config
+      - tally_apps:/app
+    networks:
+      - internal
+
+  guacd:
+    image: guacamole/guacd
+    container_name: guacd
+    restart: unless-stopped
+    networks:
+      - internal
+
+  guacamole:
+    image: guacamole/guacamole
+    container_name: guacamole
+    restart: unless-stopped
+    depends_on:
+      - guacd
+      - backend-db
+    environment:
+      - GUACD_HOSTNAME=guacd
+      - POSTGRES_HOSTNAME=backend-db
+      - POSTGRES_DATABASE=guacamole_db
+      - POSTGRES_USER=guacamole_user
+      - POSTGRES_PASSWORD=guacamole_password
+    networks:
+      - internal
+      - public
+
+  backend-db:
+    image: postgres:13
+    container_name: backend-db
+    restart: unless-stopped
+    environment:
+      - POSTGRES_DB=guacamole_db
+      - POSTGRES_USER=guacamole_user
+      - POSTGRES_PASSWORD=guacamole_password
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    networks:
+      - internal
+
+  portal:
+    image: nginx:alpine
+    container_name: tally-portal
+    restart: unless-stopped
+    volumes:
+      - ./portal:/usr/share/nginx/html
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf
+    networks:
+      - public
+    depends_on:
+      - guacamole
+
+networks:
+  internal:
+    internal: true
+  public:
+
+volumes:
+  tally_config:
+  tally_apps:
+  db_data:

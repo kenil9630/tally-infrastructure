@@ -1,0 +1,41 @@
+# Tally-Platform Backend (The "OS")
+FROM ubuntu:22.04
+
+# Prevent interactive prompts
+ENV DEBIAN_FRONTEND=noninteractive
+
+# Install Wine and GUI dependencies
+RUN apt-get update && apt-get install -y \
+    software-properties-common \
+    wget \
+    gnupg2 \
+    ca-certificates \
+    xvfb \
+    x11vnc \
+    tinywm \
+    supervisor \
+    xterm \
+    && dpkg --add-architecture i386 \
+    && mkdir -pm755 /etc/apt/keyrings \
+    && wget -O - https://dl.winehq.org/wine-builds/winehq.key | gpg --dearmor -o /etc/apt/keyrings/winehq-archive.key \
+    && wget -nc -P /etc/apt/sources.list.d/ https://dl.winehq.org/wine-builds/ubuntu/dists/jammy/winehq-jammy.sources \
+    && apt-get update \
+    && apt-get install --install-recommends -y winehq-stable \
+    && apt-get clean && rm -rf /var/lib/apt/lists/*
+
+# Set up runtime environment
+ENV DISPLAY=:0
+ENV WINEPREFIX=/config/wine
+ENV WINEDEBUG=-all
+
+# Create workspace
+WORKDIR /app
+RUN mkdir -p /config/wine /config/data
+
+# Copy supervisor configuration
+COPY supervisord.conf /etc/supervisor/conf.d/supervisord.conf
+
+# Expose VNC port (internal to the gateway)
+EXPOSE 5900
+
+CMD ["/usr/bin/supervisord", "-c", "/etc/supervisor/conf.d/supervisord.conf"]
